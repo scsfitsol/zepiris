@@ -115,6 +115,8 @@ services:
       ZEPIRIS_MILVUS_EMBEDDING_DIM: "512"
       # ML Inference service (main API encodes images to base64 and calls /v1/iqa/assess, /v1/face/embed)
       ZEPIRIS_ML_INFERENCE_SERVICE_URL: "http://ml-inference:8001"
+      # <tenant>=<credential> pairs for face route bearer auth; set in the host environment
+      ZEPIRIS_FACE_API_CREDENTIALS: "${ZEPIRIS_FACE_API_CREDENTIALS:-}"
     ports:
       - "8000:8000"
     depends_on:

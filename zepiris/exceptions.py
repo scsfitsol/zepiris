@@ -110,6 +110,22 @@ class MLInferenceTransportError(ZepirisServiceError):
 # --- Face / vector store ---
 
 
+class FaceApiUnauthorizedError(ZepirisServiceError):
+    default_status_code = 401
+
+    def __init__(self) -> None:
+        super().__init__("unauthorized", detail="invalid_or_missing_credentials")
+
+
+class TenantMismatchError(ZepirisServiceError):
+    """Request names a tenant other than the one bound to its credential."""
+
+    default_status_code = 403
+
+    def __init__(self) -> None:
+        super().__init__("tenant_mismatch", detail="tenant_does_not_match_credentials")
+
+
 class ImageQualityCheckFailedError(ZepirisServiceError):
     default_status_code = 422
 
