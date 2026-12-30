@@ -47,6 +47,8 @@ Readiness probe — check if service is ready to handle requests.
 
 ## Face Operations (Doc-Aligned)
 
+**Authentication:** every `/v1/faces/*` route requires `Authorization: Bearer <credential>`, where the credential is configured in `ZEPIRIS_FACE_API_CREDENTIALS` as `<tenant>=<credential>`. Requests without a configured credential get `401`. All reads and writes act only on the tenant paired with the credential; a face id is unique only within a tenant.
+
 ### POST /v1/faces/search
 
 1-to-N similarity search — find matching enrolled faces by image.
@@ -60,7 +62,7 @@ Query parameter:
 
 Form fields:
 - id (required): Query / trace id (string)
-- tenant (required): Tenant identifier (string)
+- tenant (optional): Must equal the caller's tenant, otherwise 403
 - file (required): Image file (JPEG/PNG, etc.)
 ```
 
@@ -130,7 +132,7 @@ Content-Type: multipart/form-data
 
 Form fields:
 - id (required): Face ID (string)
-- tenant (required): Tenant identifier (string)
+- tenant (optional): Must equal the caller's tenant, otherwise 403
 - file (required): Image file
 ```
 
@@ -181,7 +183,7 @@ Content-Type: multipart/form-data
 
 Form fields:
 - id (required): Face ID
-- tenant (required): Tenant identifier
+- tenant (optional): Must equal the caller's tenant, otherwise 403
 - file (required): Image file
 ```
 
@@ -201,7 +203,7 @@ Form fields:
 
 ### DELETE /v1/faces/delete
 
-Remove a face record by ID.
+Remove a face record by ID from the caller's tenant.
 
 **Request**
 ```
@@ -235,7 +237,7 @@ Query parameter:
 
 ### GET /v1/faces/get/{face_id}
 
-Retrieve face metadata by ID.
+Retrieve face metadata by ID from the caller's tenant.
 
 **Request**
 ```

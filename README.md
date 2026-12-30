@@ -227,12 +227,12 @@ curl http://localhost:8000/readyz
 
 #### Insert a Face
 
-Register a new face with an ID and tenant:
+Register a new face with an ID. Face routes require `Authorization: Bearer <credential>`; the tenant is the one paired with that credential in `ZEPIRIS_FACE_API_CREDENTIALS`:
 
 ```bash
 curl -X POST http://localhost:8000/v1/faces/insert \
   -F "id=employee_001" \
-  -F "tenant=acme_corp" \
+  -H "Authorization: Bearer $ZEPIRIS_FACE_API_TOKEN" \
   -F "file=@face.jpg"
 ```
 
@@ -256,8 +256,8 @@ curl -X POST http://localhost:8000/v1/faces/insert \
 
 **Parameters:**
 
-- `id` (required) — unique face identifier
-- `tenant` (required) — tenant namespace for isolation
+- `id` (required) — face identifier, unique within the caller's tenant
+- `tenant` (optional) — if sent, must equal the caller's tenant (`403 Forbidden` otherwise)
 - `file` (required) — JPEG/PNG image file (max 5 MB)
 - Returns `409 Conflict` if a face with the same `id` already exists
 - Returns `422 Unprocessable Entity` if IQA fails or no face detected
@@ -269,7 +269,7 @@ Upload an image and find matching faces in the database:
 ```bash
 curl -X POST "http://localhost:8000/v1/faces/search?top_k=5" \
   -F "id=query_001" \
-  -F "tenant=acme_corp" \
+  -H "Authorization: Bearer $ZEPIRIS_FACE_API_TOKEN" \
   -F "file=@query_face.jpg"
 ```
 
@@ -295,7 +295,7 @@ curl -X POST "http://localhost:8000/v1/faces/search?top_k=5" \
 **Parameters:**
 
 - `id` (required, form) — identifier for this query
-- `tenant` (required, form) — tenant namespace
+- `tenant` (optional, form) — if sent, must equal the caller's tenant
 - `file` (required, form) — JPEG/PNG image file
 - `top_k` (optional, query, default: 5) — number of matches to return
 - `threshold` (optional, query) — minimum similarity score; defaults to `ZEPIRIS_MILVUS_SEARCH_THRESHOLD`
@@ -308,7 +308,7 @@ Insert or update a face record:
 ```bash
 curl -X POST http://localhost:8000/v1/faces/upsert \
   -F "id=employee_001" \
-  -F "tenant=acme_corp" \
+  -H "Authorization: Bearer $ZEPIRIS_FACE_API_TOKEN" \
   -F "file=@updated_face.jpg"
 ```
 
@@ -319,7 +319,8 @@ curl -X POST http://localhost:8000/v1/faces/upsert \
 Remove a face record by ID:
 
 ```bash
-curl -X DELETE "http://localhost:8000/v1/faces/delete?id=employee_001"
+curl -X DELETE "http://localhost:8000/v1/faces/delete?id=employee_001" \
+  -H "Authorization: Bearer $ZEPIRIS_FACE_API_TOKEN"
 ```
 
 **Response:**
@@ -339,7 +340,8 @@ curl -X DELETE "http://localhost:8000/v1/faces/delete?id=employee_001"
 Retrieve a face record by ID:
 
 ```bash
-curl http://localhost:8000/v1/faces/get/employee_001
+curl http://localhost:8000/v1/faces/get/employee_001 \
+  -H "Authorization: Bearer $ZEPIRIS_FACE_API_TOKEN"
 ```
 
 **Response:**
@@ -487,7 +489,8 @@ curl -X POST http://localhost:8001/v1/assess \
 
 | Field        | Type              | Purpose               |
 | ------------ | ----------------- | --------------------- |
-| `face_id`    | VARCHAR(128)      | Primary key           |
+| `record_key` | VARCHAR(64)       | Primary key (hash of tenant + face_id) |
+| `face_id`    | VARCHAR(128)      | Face identifier (unique per tenant) |
 | `tenant`     | VARCHAR(256)      | Multi-tenancy support |
 | `object_key` | VARCHAR(512)      | MinIO image path      |
 | `embedding`  | FLOAT_VECTOR(512) | Face embedding vector |
@@ -523,6 +526,7 @@ Copy `.env.example` to `.env` and customize. All settings use environment variab
 | `ZEPIRIS_MILVUS_EMBEDDING_DIM` | `512` | Face embedding dimension |
 | `ZEPIRIS_MILVUS_SEARCH_THRESHOLD` | `0.5` | Default COSINE similarity threshold for search |
 | `ZEPIRIS_ML_INFERENCE_SERVICE_URL` | *(required)* | URL of the ML inference service (e.g. `http://localhost:8001`) |
+| `ZEPIRIS_FACE_API_CREDENTIALS` | *(empty)* | Comma-separated `<tenant>=<credential>` pairs for face route bearer auth; face routes return `401` when empty |
 
 > **Note:** `ZEPIRIS_ML_INFERENCE_SERVICE_URL` is **required**. The main API will not start without it. Set it to `http://ml-inference:8001` in Docker Compose or `http://localhost:8001` when running locally.
 

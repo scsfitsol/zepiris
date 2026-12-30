@@ -125,11 +125,21 @@ ZEPIRIS_MILVUS_PORT=19530
 
 **Notes**:
 - Collection is created automatically on startup
-- Schema: `face_id (PK), tenant, object_key, embedding (FLOAT_VECTOR)`
+- Schema: `record_key (PK, hash of tenant + face_id), face_id, tenant, object_key, embedding (FLOAT_VECTOR)`
 - Supports multi-tenancy: each tenant has isolated face namespace
+- An existing collection keyed by `face_id` is rejected at startup; migrate it or point this setting at a new collection
 
 ```env
 ZEPIRIS_MILVUS_COLLECTION=face_embeddings_prod
+```
+
+### ZEPIRIS_FACE_API_CREDENTIALS
+**Type**: `str`
+**Default**: `""`
+**Description**: Comma-separated `<tenant>=<credential>` pairs. Face routes require `Authorization: Bearer <credential>` and act only on the paired tenant. When empty, face routes return `401`. Credentials must be unique and cannot contain commas.
+
+```env
+ZEPIRIS_FACE_API_CREDENTIALS=acme=<acme-credential>,globex=<globex-credential>
 ```
 
 ### ZEPIRIS_MILVUS_EMBEDDING_DIM
