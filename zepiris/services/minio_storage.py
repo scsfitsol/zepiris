@@ -30,6 +30,9 @@ class MinioStorageService:
         )
         return object_key
 
+    def delete_image(self, object_key: str) -> None:
+        self._client.remove_object(self._bucket, object_key)
+
     def get_object_bytes(self, object_key: str) -> bytes:
         response = self._client.get_object(self._bucket, object_key)
         try:
