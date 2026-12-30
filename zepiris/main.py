@@ -33,6 +33,8 @@ async def lifespan(app: FastAPI):
         port=settings.milvus_port,
         collection_name=settings.milvus_collection,
         embedding_dim=settings.milvus_embedding_dim,
+        user=settings.milvus_user,
+        password=settings.milvus_password,
     )
     milvus.connect()
     milvus.ensure_collection()
