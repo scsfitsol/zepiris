@@ -30,16 +30,26 @@ class MilvusFaceStore:
         port: int,
         collection_name: str,
         embedding_dim: int,
+        user: str = "",
+        password: str = "",
     ) -> None:
         self._alias = alias
         self._host = host
         self._port = port
         self._collection_name = collection_name
         self._embedding_dim = embedding_dim
+        self._user = user
+        self._password = password
         self._collection: Collection | None = None
 
     def connect(self) -> None:
-        connections.connect(alias=self._alias, host=self._host, port=str(self._port))
+        connections.connect(
+            alias=self._alias,
+            host=self._host,
+            port=str(self._port),
+            user=self._user,
+            password=self._password,
+        )
 
     def disconnect(self) -> None:
         connections.disconnect(alias=self._alias)

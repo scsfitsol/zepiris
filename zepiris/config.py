@@ -21,13 +21,16 @@ class Settings(BaseSettings):
     api_port: int = 8000
 
     minio_endpoint: str = Field(default="localhost:9002", description="host:port")
-    minio_access_key: str = "minioadmin"
-    minio_secret_key: str = "minioadmin"
+    #: Required. No built-in defaults: the operator must supply storage credentials.
+    minio_access_key: str = Field(min_length=1)
+    minio_secret_key: str = Field(min_length=1)
     minio_bucket: str = "zepiris"
     minio_secure: bool = False
 
     milvus_host: str = "localhost"
     milvus_port: int = 19530
+    milvus_user: str = ""
+    milvus_password: str = ""
     milvus_collection: str = "zepiris_faces"
     milvus_embedding_dim: int = 512
     milvus_search_threshold: float = 0.5

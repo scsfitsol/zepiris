@@ -33,7 +33,11 @@ cd zepiris
 
 ## Step 2: Start All Services
 
+Compose has no default storage credentials. Copy `.env.example` to `.env` and set
+`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` and `MILVUS_ROOT_PASSWORD` first; `docker-compose up` refuses to start without them.
+
 ```bash
+cp .env.example .env
 docker-compose up -d
 ```
 
@@ -58,9 +62,9 @@ docker-compose ps
 **Expected status:**
 ```
 NAME              STATUS              PORTS
-zepiris-minio     Up (healthy)        0.0.0.0:9002->9000/tcp, 0.0.0.0:9001->9001/tcp
-zepiris-etcd      Up (healthy)        0.0.0.0:2379->2379/tcp
-zepiris-milvus    Up (healthy)        0.0.0.0:19530->19530/tcp, 0.0.0.0:9091->9091/tcp
+zepiris-minio     Up (healthy)        127.0.0.1:9002->9000/tcp, 127.0.0.1:9001->9001/tcp
+zepiris-etcd      Up (healthy)        2379/tcp
+zepiris-milvus    Up (healthy)        127.0.0.1:19530->19530/tcp, 127.0.0.1:9091->9091/tcp
 zepiris-api       Up (healthy)        0.0.0.0:8000->8000/tcp
 ```
 
@@ -99,7 +103,7 @@ curl http://localhost:8000/readyz
 
 ### MinIO Console
 Open browser: http://localhost:9001
-- **Login**: `minioadmin` / `minioadmin`
+- **Login**: the `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` values from your `.env`
 - You should see an empty bucket named `zepiris`
 - **Note**: MinIO API is on port 9002 (external), 9000 (internal container)
 
