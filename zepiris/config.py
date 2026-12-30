@@ -36,6 +36,33 @@ class Settings(BaseSettings):
     #: Also accepts legacy env ML_INFERENCE_SERVICE_URL (no ZEPIRIS_ prefix) if this is unset.
     ml_inference_service_url: str = Field(default="", description="e.g. http://ml-inference:8001")
 
+    #: Comma-separated ``<tenant>=<credential>`` pairs. Face routes require
+    #: ``Authorization: Bearer <credential>`` and act only on the paired tenant.
+    #: When empty, every face route rejects requests.
+    face_api_credentials: str = Field(default="", repr=False)
+
+    def face_api_tenants_by_credential(self) -> dict[str, str]:
+        """Parse ``face_api_credentials`` into ``{credential: tenant}``."""
+        tenants: dict[str, str] = {}
+        for pair in self.face_api_credentials.split(","):
+            if not pair.strip():
+                continue
+            tenant, sep, credential = pair.partition("=")
+            tenant, credential = tenant.strip(), credential.strip()
+            if not sep or not tenant or not credential:
+                raise ValueError(
+                    "ZEPIRIS_FACE_API_CREDENTIALS entries must be <tenant>=<credential>"
+                )
+            if credential in tenants:
+                raise ValueError("ZEPIRIS_FACE_API_CREDENTIALS reuses a credential across tenants")
+            tenants[credential] = tenant
+        return tenants
+
+    @model_validator(mode="after")
+    def _validate_face_api_credentials(self) -> "Settings":
+        self.face_api_tenants_by_credential()
+        return self
+
     @model_validator(mode="after")
     def _require_ml_inference_url(self) -> "Settings":
         u = (self.ml_inference_service_url or "").strip()

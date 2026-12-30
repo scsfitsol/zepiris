@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 from fastapi import APIRouter, File, Form, Query, UploadFile
 
-from zepiris.deps import EmbeddingDep, IQADep, MilvusDep, MinioDep, SettingsDep
+from zepiris.deps import EmbeddingDep, IQADep, MilvusDep, MinioDep, SettingsDep, TenantDep
 from zepiris.exceptions import (
     DuplicateFaceIdError,
     EmbeddingDimensionMismatchError,
@@ -17,6 +17,7 @@ from zepiris.exceptions import (
     ImageQualityCheckFailedError,
     ImageTooLargeError,
     MilvusOperationError,
+    TenantMismatchError,
 )
 from zepiris.schemas.face import (
     MAX_IMAGE_SIZE_BYTES,
@@ -45,6 +46,13 @@ def _validate_image_bytes(raw: bytes) -> None:
     if len(raw) > MAX_IMAGE_SIZE_BYTES:
         mb = len(raw) / (1024 * 1024)
         raise ImageTooLargeError(mb=mb, max_mb=MAX_IMAGE_SIZE_MB)
+
+
+def _authorized_tenant(caller_tenant: str, requested_tenant: str | None) -> str:
+    """The tenant always comes from the credential; a form value may only repeat it."""
+    if requested_tenant and requested_tenant != caller_tenant:
+        raise TenantMismatchError()
+    return caller_tenant
 
 
 def _decode_upload(raw: bytes) -> np.ndarray | None:
@@ -121,17 +129,20 @@ async def search_face(
     iqa_svc: IQADep,
     embedding_svc: EmbeddingDep,
     milvus: MilvusDep,
+    caller_tenant: TenantDep,
     id: str = Form(...),
-    tenant: str = Form(...),
+    tenant: str | None = Form(None),
     file: UploadFile = File(...),
     top_k: int = 5,
     threshold: float | None = None,
 ) -> SearchResponse:
     """1-to-N vector similarity search with tenant filtering and threshold.
 
-    Multipart: id, tenant, file (image). API encodes to base64 for the ML service.
+    Multipart: id, file (image), optional tenant. The tenant is the one bound to the
+    caller's bearer credential. API encodes to base64 for the ML service.
     Threshold defaults to ZEPIRIS_MILVUS_SEARCH_THRESHOLD from settings.
     """
+    tenant = _authorized_tenant(caller_tenant, tenant)
     request_id = str(uuid.uuid4())
     raw = await file.read()
     _validate_image_bytes(raw)
@@ -163,11 +174,13 @@ async def insert_face(
     iqa_svc: IQADep,
     embedding_svc: EmbeddingDep,
     milvus: MilvusDep,
+    caller_tenant: TenantDep,
     id: str = Form(...),
-    tenant: str = Form(...),
+    tenant: str | None = Form(None),
     file: UploadFile = File(...),
 ) -> UpsertResponse:
     """Register a new face (INSERT). Rejects duplicate face_id."""
+    tenant = _authorized_tenant(caller_tenant, tenant)
     request_id = str(uuid.uuid4())
     raw = await file.read()
     _validate_image_bytes(raw)
@@ -185,7 +198,7 @@ async def insert_face(
 
     face_id = id if id else str(uuid.uuid4())
 
-    if milvus.exists(face_id):
+    if milvus.exists(face_id, tenant):
         raise DuplicateFaceIdError(face_id)
 
     try:
@@ -208,11 +221,13 @@ async def upsert_face(
     iqa_svc: IQADep,
     embedding_svc: EmbeddingDep,
     milvus: MilvusDep,
+    caller_tenant: TenantDep,
     id: str = Form(...),
-    tenant: str = Form(...),
+    tenant: str | None = Form(None),
     file: UploadFile = File(...),
 ) -> UpsertResponse:
     """Insert or update a face (UPSERT)."""
+    tenant = _authorized_tenant(caller_tenant, tenant)
     request_id = str(uuid.uuid4())
     raw = await file.read()
     _validate_image_bytes(raw)
@@ -244,19 +259,20 @@ async def upsert_face(
 @router.delete("/delete", response_model=DeleteResponse)
 async def delete_face(
     milvus: MilvusDep,
+    tenant: TenantDep,
     face_id: str = Query(..., alias="id", description="Face id to delete"),
 ) -> DeleteResponse:
-    """Delete a face record by ID (query parameter: id)."""
+    """Delete a face record by ID (query parameter: id) within the caller's tenant."""
     request_id = str(uuid.uuid4())
 
-    if not milvus.exists(face_id):
+    if not milvus.exists(face_id, tenant):
         return DeleteResponse(
             requestId=request_id,
             userOperationResult=CRUDResult(operation="DELETE", status="not_found"),
         )
 
     try:
-        milvus.delete(face_id)
+        milvus.delete(face_id, tenant)
     except Exception as exc:
         raise MilvusOperationError("delete", exc) from exc
 
@@ -269,10 +285,11 @@ async def delete_face(
 @router.get("/get/{face_id}")
 async def get_face(
     milvus: MilvusDep,
+    tenant: TenantDep,
     face_id: str,
 ) -> dict:
-    """Retrieve face metadata by ID."""
-    record = milvus.get_by_id(face_id)
+    """Retrieve face metadata by ID within the caller's tenant."""
+    record = milvus.get_by_id(face_id, tenant)
     if record is None:
         raise FaceRecordNotFoundError(face_id)
     return record

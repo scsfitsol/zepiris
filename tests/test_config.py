@@ -38,3 +38,31 @@ def test_get_settings_cached_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     a = get_settings()
     b = get_settings()
     assert a is b
+
+
+def test_face_api_credentials_map_to_tenants(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ZEPIRIS_ML_INFERENCE_SERVICE_URL", "http://ml-test:8001")
+    monkeypatch.setenv("ZEPIRIS_FACE_API_CREDENTIALS", "acme=placeholder-a, globex=placeholder-b==")
+    assert Settings().face_api_tenants_by_credential() == {
+        "placeholder-a": "acme",
+        "placeholder-b==": "globex",
+    }
+
+
+def test_face_api_credentials_default_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ZEPIRIS_ML_INFERENCE_SERVICE_URL", "http://ml-test:8001")
+    monkeypatch.delenv("ZEPIRIS_FACE_API_CREDENTIALS", raising=False)
+    assert Settings().face_api_tenants_by_credential() == {}
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["acme", "=placeholder-a", "acme=", "acme=placeholder-a,globex=placeholder-a"],
+)
+def test_face_api_credentials_reject_malformed_entries(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("ZEPIRIS_ML_INFERENCE_SERVICE_URL", "http://ml-test:8001")
+    monkeypatch.setenv("ZEPIRIS_FACE_API_CREDENTIALS", value)
+    with pytest.raises(ValueError, match="ZEPIRIS_FACE_API_CREDENTIALS"):
+        Settings()
