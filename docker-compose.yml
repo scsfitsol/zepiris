@@ -88,7 +88,8 @@ services:
       ML_SERVICE_BLUR_LOCAL_MODEL_PATH: "/app/models/blur_model.pth"
       ML_SERVICE_BLUR_THRESHOLD: "0.4"
     ports:
-      - "8001:8001"    # ML Inference API
+      # Loopback only: the API reaches it as ml-inference:8001 on the compose network.
+      - "127.0.0.1:8001:8001"    # ML Inference API
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8001/healthz"]
       interval: 30s
