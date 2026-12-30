@@ -11,6 +11,13 @@ from pymilvus import (
     utility,
 )
 
+_STRING_ESCAPES = str.maketrans({"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r"})
+
+
+def _eq_filter(field: str, value: str) -> str:
+    """Build ``field == "value"`` with ``value`` escaped as a Milvus string literal."""
+    return f'{field} == "{value.translate(_STRING_ESCAPES)}"'
+
 
 @dataclass
 class VectorMatch:
@@ -114,7 +121,7 @@ class MilvusFaceStore:
 
         expr: str | None = None
         if tenant:
-            expr = f'tenant == "{tenant}"'
+            expr = _eq_filter("tenant", tenant)
 
         results = col.search(
             data=[embedding],
@@ -142,8 +149,7 @@ class MilvusFaceStore:
     def delete(self, face_id: str) -> None:
         """Delete a face record by ID."""
         col = self.ensure_collection()
-        expr = f'face_id == "{face_id}"'
-        col.delete(expr)
+        col.delete(_eq_filter("face_id", face_id))
         col.flush()
 
     def upsert(self, face_id: str, tenant: str, object_key: str, embedding: list[float]) -> None:
@@ -155,8 +161,9 @@ class MilvusFaceStore:
     def get_by_id(self, face_id: str) -> dict | None:
         """Retrieve a face record by ID."""
         col = self.ensure_collection()
-        expr = f'face_id == "{face_id}"'
-        results = col.query(expr=expr, output_fields=["face_id", "tenant", "object_key"])
+        results = col.query(
+            expr=_eq_filter("face_id", face_id), output_fields=["face_id", "tenant", "object_key"]
+        )
         if not results:
             return None
         result = results[0]
