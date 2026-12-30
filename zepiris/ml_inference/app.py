@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 
 from fastapi import FastAPI
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from zepiris.ml_inference.blur_detection import BlurDetectionService
@@ -21,11 +22,19 @@ from zepiris.ml_inference.face_embedding import FaceEmbeddingService
 from zepiris.ml_inference.image_quality_assessment import (
     ImageQualityAssessmentService,
 )
+from zepiris.ml_inference.middleware import RequestBodyLimitMiddleware
 from zepiris.ml_inference.nsfw_detection import NSFWDetectionService
 from zepiris.ml_inference.spoof_detection import SpoofDetectionService
+from zepiris.schemas.face import MAX_IMAGE_SIZE_BYTES
 from zepiris.version import __version__ as package_version
 
 logger = logging.getLogger(__name__)
+
+# The main API re-encodes each accepted upload (at most MAX_IMAGE_SIZE_BYTES) as
+# a JPEG before forwarding it, which can grow it, so allow a JPEG of up to 1.75x
+# the upload cap, base64-encoded (4 bytes per 3), plus the JSON envelope.
+_MAX_FORWARDED_IMAGE_BYTES = MAX_IMAGE_SIZE_BYTES * 7 // 4
+DEFAULT_MAX_REQUEST_BODY_BYTES = 4 * -(-_MAX_FORWARDED_IMAGE_BYTES // 3) + 1024
 
 
 # ---------------------------------------------------------------------------
@@ -41,6 +50,7 @@ class MLServiceSettings(BaseSettings):
 
     host: str = "0.0.0.0"
     port: int = 8001
+    max_request_body_bytes: int = Field(default=DEFAULT_MAX_REQUEST_BODY_BYTES, gt=0)
 
     ml_device: str = "cpu"
 
@@ -180,6 +190,10 @@ def create_app() -> FastAPI:
         title="ZepIris ML Inference Service",
         version=package_version,
         lifespan=lifespan,
+    )
+    application.add_middleware(
+        RequestBodyLimitMiddleware,
+        max_body_bytes=get_ml_settings().max_request_body_bytes,
     )
     application.include_router(router)
     return application

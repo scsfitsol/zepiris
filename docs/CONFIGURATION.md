@@ -159,7 +159,7 @@ If `ZEPIRIS_ML_INFERENCE_SERVICE_URL` is empty, **`ML_INFERENCE_SERVICE_URL`** (
 # Docker Compose (service name)
 ZEPIRIS_ML_INFERENCE_SERVICE_URL=http://ml-inference:8001
 
-# API on host, ML published on 8001
+# API on host, ML published on 127.0.0.1:8001
 ZEPIRIS_ML_INFERENCE_SERVICE_URL=http://localhost:8001
 ```
 
@@ -178,6 +178,11 @@ The ML inference microservice runs in a **separate container** with its own sett
 | `ML_SERVICE_HOST`      | `0.0.0.0` | Bind host                                    |
 | `ML_SERVICE_PORT`      | `8001`    | Bind port                                    |
 | `ML_SERVICE_ML_DEVICE` | `cpu`     | Inference device: `cpu`, `cuda:0`, `mps`     |
+
+#### ML_SERVICE_MAX_REQUEST_BODY_BYTES
+**Type**: `int`
+**Default**: `12234412` (about 11.7 MiB)
+**Description**: Largest request body the inference service accepts. Larger requests get `413` before the body is buffered. The default fits the base64 JSON for a JPEG of up to 1.75x the main API's 5 MB upload cap, since the API re-encodes uploads as JPEG before forwarding them.
 
 ### Face Embedding Model
 
