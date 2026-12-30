@@ -262,7 +262,7 @@ curl -X POST "http://localhost:8000/v1/faces/insert" \
   -F "file=@/tmp/test_images/huge.jpg"
 ```
 
-**Expected**: `422 Unprocessable Entity` — detail like `image_too_large_…_max_5MB`
+**Expected**: `413 Request Entity Too Large` — `request_body_too_large_max_5MB` (a file only slightly over 5MB gets `422` with detail like `image_too_large_…_max_5MB`)
 
 ### Non-existent face
 ```bash
@@ -540,7 +540,7 @@ A: IQA is enforced by **ml-inference** (`/v1/iqa/assess`). Set **`ML_SERVICE_*`*
 - [ ] All containers running and healthy (minio, etcd, milvus, api, ml-inference)
 - [ ] Health endpoint returns `{"status":"ok"}`
 - [ ] Multipart upload: missing/empty file rejected appropriately
-- [ ] Upload size validation works (>5MB rejected with 422)
+- [ ] Upload size validation works (>5MB rejected with 413 or 422)
 - [ ] Can insert a face via `/v1/faces/insert` with `-F file=@...`
 - [ ] Can search via `/v1/faces/search` with multipart file
 - [ ] Can retrieve face metadata via `/v1/faces/get/{id}`

@@ -13,7 +13,7 @@ The ZepIris API provides face embedding, similarity search, and CRUD operations.
 - `imageQualityAssessment` (ML_STRUCT) for image quality metrics
 - Standardized error messages
 
-**Image pipeline:** Clients send **raw image bytes** as `multipart/form-data`. The API stores the file in MinIO, encodes it as base64 JPEG, and **always** calls the **ML inference service** (requires **`ZEPIRIS_ML_INFERENCE_SERVICE_URL`**) for **`POST /v1/iqa/assess`** (NSFW, spoof, blur) and **`POST /v1/face/embed`** (face embedding), then Milvus. Design-doc **IMAGE_STRUCT** (base64 + validations) is enforced **inside the API** (upload size ≤ 5MB; valid decodable image).
+**Image pipeline:** Clients send **raw image bytes** as `multipart/form-data`. The API encodes the image as base64 JPEG and **always** calls the **ML inference service** (requires **`ZEPIRIS_ML_INFERENCE_SERVICE_URL`**) for **`POST /v1/iqa/assess`** (NSFW, spoof, blur) and **`POST /v1/face/embed`** (face embedding). Only insert and upsert store the image in MinIO, and only after those checks pass; search never stores it, and an upsert deletes the image it replaces. Design-doc **IMAGE_STRUCT** (base64 + validations) is enforced **inside the API** (upload size ≤ 5MB; valid decodable image). Request bodies larger than the image limit plus 64 KiB of form overhead are rejected with `413` while they stream in.
 
 ---
 
@@ -112,8 +112,7 @@ Form fields:
       "nsfw": { ... },
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.15 }
-    },
-    "object_key": "faces/temp_id"
+    }
   }
 }
 ```
@@ -163,8 +162,7 @@ Form fields:
       "nsfw": { ... },
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.05 }
-    },
-    "object_key": "faces/temp_id"
+    }
   }
 }
 ```
@@ -421,6 +419,7 @@ CRUD operation outcome (CRUD_RESULT from design doc).
 |------|-----------|---------|
 | 400 | Bad request (empty upload) | `{"detail": "empty_upload"}` |
 | 404 | Face not found | `{"detail": "face_id_xyz_not_found"}` |
+| 413 | Request body over the upload limit | `{"detail": "request_body_too_large_max_5MB"}` |
 | 422 | IQA failed | See IQA failed response above |
 | 500 | Server error (Milvus, embedding dim mismatch) | `{"detail": "embedding_dim_mismatch_..."}` |
 
@@ -437,8 +436,7 @@ When image quality check fails (422):
       "nsfw": { ... },
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.15 }
-    },
-    "object_key": "faces/temp_id"
+    }
   }
 }
 ```

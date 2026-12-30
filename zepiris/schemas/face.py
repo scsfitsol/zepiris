@@ -8,6 +8,8 @@ from zepiris.schemas.ml_inference import ImageQualityAssessmentResult
 
 MAX_IMAGE_SIZE_MB = 5
 MAX_IMAGE_SIZE_BYTES = MAX_IMAGE_SIZE_MB * 1024 * 1024
+# Whole multipart body: the image plus headroom for boundaries and the id/tenant fields.
+MAX_UPLOAD_REQUEST_BYTES = MAX_IMAGE_SIZE_BYTES + 64 * 1024
 
 
 # ---------------------------------------------------------------------------

@@ -146,11 +146,18 @@ class MilvusFaceStore:
         col.delete(expr)
         col.flush()
 
-    def upsert(self, face_id: str, tenant: str, object_key: str, embedding: list[float]) -> None:
-        """Atomically insert or replace a face record by primary key."""
+    def upsert(
+        self, face_id: str, tenant: str, object_key: str, embedding: list[float]
+    ) -> str | None:
+        """Atomically insert or replace a face record by primary key.
+
+        Returns the object key of the record that was replaced, if any.
+        """
+        previous = self.get_by_id(face_id)
         col = self.ensure_collection()
         col.upsert([[face_id], [tenant], [object_key], [embedding]])
         col.flush()
+        return previous["object_key"] if previous else None
 
     def get_by_id(self, face_id: str) -> dict | None:
         """Retrieve a face record by ID."""
