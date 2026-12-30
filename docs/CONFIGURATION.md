@@ -50,12 +50,12 @@ ZEPIRIS_MINIO_ENDPOINT=nyc3.digitaloceanspaces.com
 
 ### ZEPIRIS_MINIO_ACCESS_KEY
 **Type**: `str`
-**Default**: `"minioadmin"`
+**Default**: none (required)
 **Description**: Access key for S3 authentication
 
 ### ZEPIRIS_MINIO_SECRET_KEY
 **Type**: `str`
-**Default**: `"minioadmin"`
+**Default**: none (required)
 **Description**: Secret key for S3 authentication
 
 ⚠️ **Security Warning**: Use strong passwords in production!

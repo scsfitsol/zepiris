@@ -179,6 +179,9 @@ For a fully containerized local setup:
 git clone <repository-url>
 cd zepiris
 
+# Set MINIO_ROOT_USER, MINIO_ROOT_PASSWORD and MILVUS_ROOT_PASSWORD (no defaults)
+cp .env.example .env
+
 # Start all services (Milvus, MinIO, Etcd, API, ML inference)
 docker-compose up -d
 
@@ -197,9 +200,9 @@ The Compose file sets `name: zepiris`, so images are tagged `zepiris-api` and `z
 This starts:
 
 - Main API (port 8000)
-- ML inference (port 8001)
-- Milvus (port 19530)
-- MinIO (host port 9002 → container 9000, console on 9001)
+- ML inference (port 8001, loopback only)
+- Milvus (port 19530, loopback only, authentication enabled)
+- MinIO (host port 9002 → container 9000, console on 9001, loopback only)
 - Etcd (metadata store for Milvus)
 
 ---
@@ -513,16 +516,20 @@ Copy `.env.example` to `.env` and customize. All settings use environment variab
 | `ZEPIRIS_API_HOST` | `0.0.0.0` | Bind host |
 | `ZEPIRIS_API_PORT` | `8000` | Bind port |
 | `ZEPIRIS_MINIO_ENDPOINT` | `localhost:9002` | MinIO S3 host:port |
-| `ZEPIRIS_MINIO_ACCESS_KEY` | `minioadmin` | MinIO access key |
-| `ZEPIRIS_MINIO_SECRET_KEY` | `minioadmin` | MinIO secret key |
+| `ZEPIRIS_MINIO_ACCESS_KEY` | *(required)* | MinIO access key |
+| `ZEPIRIS_MINIO_SECRET_KEY` | *(required)* | MinIO secret key |
 | `ZEPIRIS_MINIO_BUCKET` | `zepiris` | S3 bucket name |
 | `ZEPIRIS_MINIO_SECURE` | `false` | Use TLS for MinIO |
 | `ZEPIRIS_MILVUS_HOST` | `localhost` | Milvus vector database host |
 | `ZEPIRIS_MILVUS_PORT` | `19530` | Milvus port |
+| `ZEPIRIS_MILVUS_USER` | *(empty)* | Milvus user (set when Milvus authentication is enabled) |
+| `ZEPIRIS_MILVUS_PASSWORD` | *(empty)* | Milvus password |
 | `ZEPIRIS_MILVUS_COLLECTION` | `zepiris_faces` | Milvus collection name |
 | `ZEPIRIS_MILVUS_EMBEDDING_DIM` | `512` | Face embedding dimension |
 | `ZEPIRIS_MILVUS_SEARCH_THRESHOLD` | `0.5` | Default COSINE similarity threshold for search |
 | `ZEPIRIS_ML_INFERENCE_SERVICE_URL` | *(required)* | URL of the ML inference service (e.g. `http://localhost:8001`) |
+
+> **Note:** `ZEPIRIS_MINIO_ACCESS_KEY` and `ZEPIRIS_MINIO_SECRET_KEY` have no defaults; the main API will not start without them.
 
 > **Note:** `ZEPIRIS_ML_INFERENCE_SERVICE_URL` is **required**. The main API will not start without it. Set it to `http://ml-inference:8001` in Docker Compose or `http://localhost:8001` when running locally.
 
