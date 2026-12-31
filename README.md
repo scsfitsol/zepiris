@@ -258,7 +258,8 @@ curl -X POST http://localhost:8000/v1/faces/insert \
 
 - `id` (required) — unique face identifier
 - `tenant` (required) — tenant namespace for isolation
-- `file` (required) — JPEG/PNG image file (max 5 MB)
+- `file` (required) — JPEG/PNG image file (max 5 MB, max 8192 px per side and 16,777,216 pixels decoded)
+- Returns `422 Unprocessable Entity` with `image_dimensions_too_large_...` if the image exceeds the dimension limits
 - Returns `409 Conflict` if a face with the same `id` already exists
 - Returns `422 Unprocessable Entity` if IQA fails or no face detected
 
@@ -296,7 +297,7 @@ curl -X POST "http://localhost:8000/v1/faces/search?top_k=5" \
 
 - `id` (required, form) — identifier for this query
 - `tenant` (required, form) — tenant namespace
-- `file` (required, form) — JPEG/PNG image file
+- `file` (required, form) — JPEG/PNG image file (same size and dimension limits as insert)
 - `top_k` (optional, query, default: 5) — number of matches to return
 - `threshold` (optional, query) — minimum similarity score; defaults to `ZEPIRIS_MILVUS_SEARCH_THRESHOLD`
 - Returns `200 OK` with empty `matches` array if IQA fails or no face detected
@@ -354,7 +355,7 @@ curl http://localhost:8000/v1/faces/get/employee_001
 
 ### ML Inference API (`/v1/`)
 
-All POST endpoints accept JSON bodies with base64-encoded images.
+All POST endpoints accept JSON bodies with base64-encoded images. Images larger than 8192 px per side or 16,777,216 pixels are rejected with `422`.
 
 #### Base Payload Format
 
