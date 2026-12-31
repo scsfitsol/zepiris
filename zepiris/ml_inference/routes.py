@@ -9,6 +9,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from zepiris.image_limits import ImageDimensionsError, check_dimensions, check_encoded_dimensions
 from zepiris.ml_inference.deps import (
     BlurDep,
     FaceEmbeddingDep,
@@ -54,8 +55,13 @@ def _decode_base64_image(image_b64: str) -> np.ndarray:
         raise HTTPException(status_code=400, detail="empty_image_data")
 
     try:
+        check_encoded_dimensions(image_bytes)
         nparr = np.frombuffer(image_bytes, np.uint8)
         image_bgr = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if image_bgr is not None:
+            check_dimensions(image_bgr.shape[1], image_bgr.shape[0])
+    except ImageDimensionsError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"invalid_image_format: {str(e)}") from e
 

@@ -13,11 +13,14 @@ from zepiris.exceptions import (
     EmbeddingDimensionMismatchError,
     EmptyUploadError,
     FaceRecordNotFoundError,
+    ImageDecodeError,
+    ImageDimensionsTooLargeError,
     ImageEncodeError,
     ImageQualityCheckFailedError,
     ImageTooLargeError,
     MilvusOperationError,
 )
+from zepiris.image_limits import ImageDimensionsError, check_dimensions, check_encoded_dimensions
 from zepiris.schemas.face import (
     MAX_IMAGE_SIZE_BYTES,
     MAX_IMAGE_SIZE_MB,
@@ -49,9 +52,16 @@ def _validate_image_bytes(raw: bytes) -> None:
 
 def _decode_upload(raw: bytes) -> np.ndarray | None:
     arr = np.frombuffer(raw, dtype=np.uint8)
-    image_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if image_bgr is None:
-        return None
+    try:
+        check_encoded_dimensions(raw)
+        image_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if image_bgr is None:
+            return None
+        check_dimensions(image_bgr.shape[1], image_bgr.shape[0])
+    except ImageDimensionsError as exc:
+        raise ImageDimensionsTooLargeError(str(exc)) from exc
+    except cv2.error as exc:
+        raise ImageDecodeError() from exc
     image_rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
     return image_rgb
 
@@ -67,8 +77,8 @@ def _run_iqa_and_embed(
 
     Returns (object_key, ml_struct, vector).
     """
-    object_key = minio.put_image(raw, content_type="image/jpeg")
     image_bgr = _decode_upload(raw)
+    object_key = minio.put_image(raw, content_type="image/jpeg")
     if image_bgr is None:
         ml_struct = ImageQualityAssessmentResult(
             passed=False,

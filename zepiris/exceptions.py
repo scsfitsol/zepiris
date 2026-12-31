@@ -47,6 +47,20 @@ class ImageTooLargeError(ZepirisServiceError):
         super().__init__(d, detail=d)
 
 
+class ImageDimensionsTooLargeError(ZepirisServiceError):
+    default_status_code = 422
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail, detail=detail)
+
+
+class ImageDecodeError(ZepirisServiceError):
+    default_status_code = 400
+
+    def __init__(self) -> None:
+        super().__init__("image_decode_failed", detail="image_decode_failed")
+
+
 class ImageEncodeError(ZepirisServiceError):
     default_status_code = 400
 
