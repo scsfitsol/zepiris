@@ -124,7 +124,7 @@ class NSFWDetectionService(ModelService):
             NSFWDetectionResult: is_safe=True when nsfw_prob <= threshold
         """
         nsfw_prob = float(output[0])
-        is_safe = True  # FITSOL: disabled NSFW - false positives on Indian skin tones
+        is_safe = nsfw_prob <= self._nsfw_threshold
         probability = 1.0 - nsfw_prob
 
         return NSFWDetectionResult(is_safe=is_safe, probability=probability)
