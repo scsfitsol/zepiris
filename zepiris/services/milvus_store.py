@@ -30,12 +30,14 @@ class MilvusFaceStore:
         port: int,
         collection_name: str,
         embedding_dim: int,
+        min_similarity: float | None = None,
     ) -> None:
         self._alias = alias
         self._host = host
         self._port = port
         self._collection_name = collection_name
         self._embedding_dim = embedding_dim
+        self._min_similarity = min_similarity
         self._collection: Collection | None = None
 
     def connect(self) -> None:
@@ -124,10 +126,11 @@ class MilvusFaceStore:
             expr=expr,
             output_fields=["face_id", "tenant", "object_key"],
         )
+        cutoff = self._effective_cutoff(threshold)
         matches: list[VectorMatch] = []
         for hit in results[0]:
             distance = float(hit.get("distance", 0.0))
-            if threshold is not None and distance < threshold:
+            if cutoff is not None and not distance >= cutoff:
                 continue
             matches.append(
                 VectorMatch(
@@ -138,6 +141,15 @@ class MilvusFaceStore:
                 )
             )
         return matches
+
+    def _effective_cutoff(self, threshold: float | None) -> float | None:
+        """A requested threshold may only tighten ``min_similarity``, never loosen it."""
+        floor = self._min_similarity
+        if floor is None:
+            return threshold
+        if threshold is not None and threshold > floor:
+            return threshold
+        return floor
 
     def delete(self, face_id: str) -> None:
         """Delete a face record by ID."""
