@@ -2,14 +2,94 @@
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
 import numpy as np
 from insightface.app import FaceAnalysis
 from insightface.app.common import Face
+from insightface.model_zoo import model_zoo
 
 from zepiris.ml_inference.base import ModelService, ModelServiceConfig
 from zepiris.schemas.ml_inference import FaceEmbeddingResult
 
 SUPPORTED_FACE_MODELS = ("auraface", "buffalo_l")
+
+AURAFACE_REPO_ID = "fal/AuraFace-v1"
+AURAFACE_REVISION = "af6d057c9b0ec4071d4c49c80e3539258798b609"
+AURAFACE_DIR = Path("models/auraface")
+
+# SHA-256 of the only ONNX files loaded for each model. Files that are missing or
+# differ are downloaded again once; a mismatch after that aborts loading.
+PINNED_MODEL_FILES: dict[str, dict[str, str]] = {
+    "auraface": {
+        "scrfd_10g_bnkps.onnx": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+        "glintr100.onnx": "a7933ea5330113b01c9b60351d8f4c33003f145d8470ac5f0e52ee2effe25c60",
+    },
+    "buffalo_l": {
+        "det_10g.onnx": "5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91",
+        "w600k_r50.onnx": "4c06341c33c2ca1f86781dab0e829f88ad5b64be9fba56e56bc9ebdefc619e43",
+    },
+}
+_ALLOWED_MODULES = ("detection", "recognition")
+
+
+class ModelIntegrityError(RuntimeError):
+    """Raised when a face model file does not match its pinned SHA-256 digest."""
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _mismatched_files(model_dir: Path, pinned: Mapping[str, str]) -> list[str]:
+    return [
+        name
+        for name, expected in pinned.items()
+        if not (model_dir / name).is_file() or _sha256(model_dir / name) != expected
+    ]
+
+
+def _verified_model_files(model_dir: Path, pinned: Mapping[str, str]) -> list[Path]:
+    paths = []
+    for name, expected in pinned.items():
+        path = model_dir / name
+        if not path.is_file():
+            raise ModelIntegrityError(f"Face model file {path} is missing")
+        actual = _sha256(path)
+        if actual != expected:
+            raise ModelIntegrityError(
+                f"Face model file {path} has SHA-256 {actual}, expected {expected}; "
+                "refusing to load it"
+            )
+        paths.append(path)
+    return paths
+
+
+class _PinnedFaceAnalysis(FaceAnalysis):
+    """FaceAnalysis built from an explicit list of verified ONNX files.
+
+    ``FaceAnalysis.__init__`` loads every ``*.onnx`` in the model directory, so any
+    extra file placed there could take over detection or recognition.
+    """
+
+    def __init__(self, model_files: Sequence[Path], providers: Sequence[str]) -> None:
+        self.models = {}
+        for path in model_files:
+            model = model_zoo.get_model(str(path), providers=list(providers))
+            taskname = getattr(model, "taskname", None)
+            if taskname not in _ALLOWED_MODULES or taskname in self.models:
+                raise ModelIntegrityError(f"Unexpected face model file {path} ({taskname})")
+            self.models[taskname] = model
+        missing = set(_ALLOWED_MODULES) - self.models.keys()
+        if missing:
+            raise ModelIntegrityError(f"Face model is missing modules: {sorted(missing)}")
+        self.det_model = self.models["detection"]
 
 
 class FaceEmbeddingService(ModelService):
@@ -53,17 +133,43 @@ class FaceEmbeddingService(ModelService):
         )
         super().__init__(config)
 
-    def _download_auraface(self) -> None:
-        """Download AuraFace weights from HuggingFace Hub if not present."""
-        from huggingface_hub import snapshot_download
+    def _download_auraface(self) -> Path:
+        """Fetch AuraFace weights at the pinned Hub revision unless verified copies exist."""
+        pinned = PINNED_MODEL_FILES["auraface"]
+        stale = _mismatched_files(AURAFACE_DIR, pinned)
+        if stale:
+            from huggingface_hub import hf_hub_download
 
-        snapshot_download("fal/AuraFace-v1", local_dir="models/auraface")
+            for name in stale:
+                hf_hub_download(
+                    AURAFACE_REPO_ID,
+                    name,
+                    revision=AURAFACE_REVISION,
+                    local_dir=AURAFACE_DIR,
+                    force_download=True,
+                )
+        return AURAFACE_DIR
+
+    def _download_buffalo_l(self) -> Path:
+        """Fetch the InsightFace buffalo_l pack unless verified copies exist."""
+        model_dir = Path("~/.insightface/models/buffalo_l").expanduser()
+        if _mismatched_files(model_dir, PINNED_MODEL_FILES["buffalo_l"]):
+            from insightface.utils.storage import download
+
+            download("models", "buffalo_l", force=True)
+        return model_dir
 
     def load_model(self) -> FaceAnalysis:
         """Initialize InsightFace FaceAnalysis with the configured model.
 
+        Only the detection and recognition files whose SHA-256 matches
+        ``PINNED_MODEL_FILES`` are loaded.
+
         Returns:
             FaceAnalysis: Prepared model with detection + recognition only
+
+        Raises:
+            ModelIntegrityError: If a model file does not match its pinned digest
         """
         if self._face_app is not None:
             return self._face_app
@@ -71,24 +177,16 @@ class FaceEmbeddingService(ModelService):
         ctx_id = 0 if self.config.device != "cpu" else -1
 
         if self._face_model == "auraface":
-            self._download_auraface()
-            app = FaceAnalysis(
-                name="auraface",
-                root=".",
-                allowed_modules=["detection", "recognition"],
-                providers=["CPUExecutionProvider"],
-            )
+            model_dir = self._download_auraface()
         elif self._face_model == "buffalo_l":
-            app = FaceAnalysis(
-                name="buffalo_l",
-                allowed_modules=["detection", "recognition"],
-                providers=["CPUExecutionProvider"],
-            )
+            model_dir = self._download_buffalo_l()
         else:
             raise ValueError(
                 f"Unsupported face model '{self._face_model}'. Choose from: {SUPPORTED_FACE_MODELS}"
             )
 
+        model_files = _verified_model_files(model_dir, PINNED_MODEL_FILES[self._face_model])
+        app = _PinnedFaceAnalysis(model_files, providers=["CPUExecutionProvider"])
         app.prepare(ctx_id=ctx_id, det_size=self._detection_size)
 
         self._face_app = app
