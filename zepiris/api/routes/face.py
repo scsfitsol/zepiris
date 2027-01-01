@@ -130,7 +130,8 @@ async def search_face(
     """1-to-N vector similarity search with tenant filtering and threshold.
 
     Multipart: id, tenant, file (image). API encodes to base64 for the ML service.
-    Threshold defaults to ZEPIRIS_MILVUS_SEARCH_THRESHOLD from settings.
+    Threshold defaults to ZEPIRIS_MILVUS_SEARCH_THRESHOLD from settings; a caller may
+    raise it but values below that floor are ignored.
     """
     request_id = str(uuid.uuid4())
     raw = await file.read()
@@ -145,7 +146,9 @@ async def search_face(
             searchResult=SearchStruct(matches=[]),
         )
 
-    search_threshold = threshold if threshold is not None else settings.milvus_search_threshold
+    search_threshold = settings.milvus_search_threshold
+    if threshold is not None and threshold > search_threshold:
+        search_threshold = threshold
     matches_raw = milvus.search(vector, top_k=top_k, tenant=tenant, threshold=search_threshold)
     search_matches = [SearchMatch(id=m.face_id, score=m.distance) for m in matches_raw]
 

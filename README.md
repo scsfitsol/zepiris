@@ -298,7 +298,7 @@ curl -X POST "http://localhost:8000/v1/faces/search?top_k=5" \
 - `tenant` (required, form) — tenant namespace
 - `file` (required, form) — JPEG/PNG image file
 - `top_k` (optional, query, default: 5) — number of matches to return
-- `threshold` (optional, query) — minimum similarity score; defaults to `ZEPIRIS_MILVUS_SEARCH_THRESHOLD`
+- `threshold` (optional, query) — minimum similarity score; defaults to `ZEPIRIS_MILVUS_SEARCH_THRESHOLD`, and values below that server floor are ignored
 - Returns `200 OK` with empty `matches` array if IQA fails or no face detected
 
 #### Upsert a Face
