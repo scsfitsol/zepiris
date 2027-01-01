@@ -187,8 +187,10 @@ The ML inference microservice runs in a **separate container** with its own sett
 **Accepted values**: `"auraface"`, `"buffalo_l"`
 **Description**: Selects which model is used for face detection and embedding generation. Both produce 512-dimensional embeddings.
 
-- `auraface` — uses [`fal/AuraFace-v1`](https://huggingface.co/fal/AuraFace-v1). Weights are downloaded from the HuggingFace Hub into `models/auraface` on first startup.
-- `buffalo_l` — uses InsightFace's `buffalo_l`. Downloaded via InsightFace's built-in mechanism on first startup.
+- `auraface` — uses [`fal/AuraFace-v1`](https://huggingface.co/fal/AuraFace-v1). The detection and recognition weights are downloaded from the HuggingFace Hub at a pinned revision into `models/auraface` on first startup; copies already in that directory are used if their SHA-256 matches.
+- `buffalo_l` — uses InsightFace's `buffalo_l`. Downloaded via InsightFace's built-in mechanism into `~/.insightface/models/buffalo_l` on first startup.
+
+Only the detection and recognition files whose SHA-256 matches `PINNED_MODEL_FILES` in `zepiris/ml_inference/face_embedding.py` are loaded. A file that still differs after a re-download disables face embedding at startup.
 
 ⚠️ **Licensing**: InsightFace's `buffalo_l` model weights are licensed for **non-commercial research purposes only**. Commercial use requires a separate license — contact `recognition-oss-pack@insightface.ai`. AuraFace-v1 is the default to avoid this restriction.
 
