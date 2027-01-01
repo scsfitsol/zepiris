@@ -63,11 +63,14 @@ def _run_iqa_and_embed(
     embedding_svc: EmbeddingDep,
     minio: MinioDep,
 ):
-    """Store image in MinIO, run IQA (local + ML via base64), then embedding.
+    """Run IQA (ML via base64) and embedding, then store the image in MinIO.
 
-    Returns (object_key, ml_struct, vector).
+    The image is only stored once it has passed IQA and produced a valid
+    embedding; rejected uploads never reach the bucket.
+
+    Returns (object_key, ml_struct, vector). ``object_key`` and ``vector`` are
+    ``None`` when the image is rejected.
     """
-    object_key = minio.put_image(raw, content_type="image/jpeg")
     image_bgr = _decode_upload(raw)
     if image_bgr is None:
         ml_struct = ImageQualityAssessmentResult(
@@ -76,7 +79,7 @@ def _run_iqa_and_embed(
             spoof=SpoofDetectionResult(is_live=True, probability=1.0),
             blur=BlurDetectionResult(is_sharp=False, probability=0.0),
         )
-        return object_key, ml_struct, None
+        return None, ml_struct, None
 
     ok, buf = cv2.imencode(".jpg", image_bgr)
     if not ok:
@@ -86,7 +89,7 @@ def _run_iqa_and_embed(
     ml_struct = iqa_svc.assess(image_bgr, image_b64)
 
     if not ml_struct.passed:
-        return object_key, ml_struct, None
+        return None, ml_struct, None
 
     embed_result = embedding_svc.embed(image_bgr)
 
@@ -97,7 +100,7 @@ def _run_iqa_and_embed(
             spoof=ml_struct.spoof,
             blur=BlurDetectionResult(is_sharp=False, probability=0.0),
         )
-        return object_key, ml_struct, None
+        return None, ml_struct, None
 
     vector = embed_result.embedding
     if len(vector) != settings.milvus_embedding_dim:
@@ -106,6 +109,7 @@ def _run_iqa_and_embed(
             got=len(vector),
         )
 
+    object_key = minio.put_image(raw, content_type="image/jpeg")
     return object_key, ml_struct, vector
 
 

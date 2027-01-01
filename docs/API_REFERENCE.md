@@ -113,7 +113,7 @@ Form fields:
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.15 }
     },
-    "object_key": "faces/temp_id"
+    "object_key": null
   }
 }
 ```
@@ -164,7 +164,7 @@ Form fields:
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.05 }
     },
-    "object_key": "faces/temp_id"
+    "object_key": null
   }
 }
 ```
@@ -426,7 +426,7 @@ CRUD operation outcome (CRUD_RESULT from design doc).
 
 ### IQA Failure Detail
 
-When image quality check fails (422):
+When image quality check fails (422). Rejected images are not stored, so `object_key` is `null`:
 
 ```json
 {
@@ -438,7 +438,7 @@ When image quality check fails (422):
       "spoof": { ... },
       "blur": { "is_sharp": false, "probability": 0.15 }
     },
-    "object_key": "faces/temp_id"
+    "object_key": null
   }
 }
 ```
