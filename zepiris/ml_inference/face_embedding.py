@@ -17,8 +17,8 @@ class FaceEmbeddingService(ModelService):
 
     Supports AuraFace (default) and buffalo_l models.
     Uses InsightFace FaceAnalysis for detection + recognition.
-    Selects the most central face that exceeds a minimum area threshold.
-    Returns a 512-d normalized embedding vector.
+    Selects the most central face that exceeds a minimum area threshold; if no
+    face exceeds it, reports no face detected. Returns a 512-d normalized embedding vector.
     """
 
     def __init__(
@@ -101,7 +101,8 @@ class FaceEmbeddingService(ModelService):
             image_rgb: Input image in RGB format, shape (H, W, 3), dtype uint8
 
         Returns:
-            dict: {"image": original image, "face": selected Face object or None}
+            dict: {"image": original image, "face": selected Face object, or None
+                when no detected face covers more than the area threshold}
         """
         app = self.load_model()
 
@@ -114,16 +115,19 @@ class FaceEmbeddingService(ModelService):
         img_area = h * w
         img_center = np.array([w / 2.0, h / 2.0])
 
-        filtered_indices = []
+        candidates = []
         for i, box in enumerate(bboxes):
-            x1, y1, x2, y2 = box[:4]
-            face_area = (x2 - x1) * (y2 - y1)
+            # Detector boxes can extend past the frame; only the visible part counts.
+            x1, x2 = np.clip(box[[0, 2]], 0, w)
+            y1, y2 = np.clip(box[[1, 3]], 0, h)
+            face_area = max(x2 - x1, 0.0) * max(y2 - y1, 0.0)
             if face_area / img_area > self._facial_area_threshold:
-                filtered_indices.append(i)
+                candidates.append(i)
 
-        candidates = filtered_indices if filtered_indices else list(range(len(bboxes)))
+        if not candidates:
+            return {"image": image_rgb, "face": None}
 
-        selected_idx = 0
+        selected_idx = candidates[0]
         min_dist = float("inf")
         for i in candidates:
             x1, y1, x2, y2 = bboxes[i][:4]

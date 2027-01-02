@@ -207,7 +207,7 @@ ML_SERVICE_FACE_MODEL=buffalo_l
 | `ML_SERVICE_FACE_EMBEDDING_DIM` | `512`   | Expected embedding dimension (must match Milvus dim)     |
 | `ML_SERVICE_FACE_DETECTION_WIDTH`  | `640`   | Face detection input width                            |
 | `ML_SERVICE_FACE_DETECTION_HEIGHT` | `640`   | Face detection input height                           |
-| `ML_SERVICE_FACE_AREA_THRESHOLD`   | `0.01`  | Minimum face area as a fraction of total image area   |
+| `ML_SERVICE_FACE_AREA_THRESHOLD`   | `0.01`  | Minimum face area as a fraction of total image area; smaller faces are rejected as no face |
 
 ### Content Safety Models
 
