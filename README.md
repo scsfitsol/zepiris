@@ -546,7 +546,7 @@ Copy `.env.example` to `.env` and customize. All settings use environment variab
 | `ML_SERVICE_FACE_EMBEDDING_DIM`      | `512`                          | Face embedding dimension                     |
 | `ML_SERVICE_FACE_DETECTION_WIDTH`    | `640`                          | Face detection input width                   |
 | `ML_SERVICE_FACE_DETECTION_HEIGHT`   | `640`                          | Face detection input height                  |
-| `ML_SERVICE_FACE_AREA_THRESHOLD`     | `0.01`                         | Minimum face area (fraction of image)        |
+| `ML_SERVICE_FACE_AREA_THRESHOLD`     | `0.01`                         | Minimum face area (fraction of image); smaller faces are rejected |
 
 
 ### Example: GPU Inference
